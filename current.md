@@ -1,6 +1,6 @@
 # Current development state
 
-Last updated: 2026-10-06
+Last updated: 2026-12-23
 
 ## Outcome
 
@@ -131,9 +131,27 @@ repository. The imported private handoff history was intentionally excluded.
 
 ## Next job
 
-Replace rclone's shared Google OAuth client ID before its announced 2026
-retirement; current authorization works but is not durable. After enough new
-history accumulates, consider household-vs-ECCC calibration comparisons.
+Blocked on production credential rotation: the scheduled backup has returned
+`502 {"error":"backup failed"}` immediately since 2026-12-20, right after
+rclone's shared Google OAuth client retirement window. Refresh still completes
+and stores observations; only the backup step fails. Replace the shared client
+with a project-owned Google OAuth desktop client on the Sprite:
+
+1. Create a Google Cloud project OAuth client for Drive, then add its
+   `client_id` and `client_secret` to the mode-0600 private `rclone.conf` on
+   the Sprite and re-authorize the `google-drive` remote.
+2. Verify `restic snapshots` sees the existing repository, run the protected
+   backup endpoint, and confirm the repository check, restore, and fingerprint
+   comparison succeed.
+3. Create a Sprite checkpoint and record the verification here.
+
+The workflow now fetches a fresh GitHub Actions OIDC token before every refresh
+or backup attempt and allows 900 seconds per attempt. Previously one token was
+fetched up front and reused; requests that timed out at 300 seconds retried
+after the short-lived token expired, producing `401 unauthorized` failures.
+
+After enough new history accumulates, consider household-vs-ECCC calibration
+comparisons.
 
 ## Production
 
@@ -217,6 +235,12 @@ database and service environment.
   timestamp. The focused backup tests pass; Ruff checks pass; the full
   46-test suite has one unrelated date-sensitive dashboard fixture
   failure.
+- Diagnosed the 2026-12 intermittent CI failures as two separate problems:
+  backup requests exceeding the 300-second curl timeout and retrying with an
+  expired five-minute OIDC token (`401 unauthorized`), and the continuous
+  backup `502` failures after rclone's shared Google OAuth client retirement.
+- Updated the refresh workflow to request a fresh OIDC token per attempt and
+  allow 900 seconds for each refresh or backup request.
 - Diagnosed the 2026-10-04..06 CI failure streak: the hibernated Sprite
   stopped waking on request (HTTP 502 HTML error pages, curl exit 22), so the
   refresh trigger failed; today's Fly.io Machines API wake workaround
@@ -225,6 +249,13 @@ database and service environment.
   (404 app not found). Reverted 7fc07aa (3e360fe) to the credential-free
   /health wake poll. Workflow run 37395716364 then completed refresh and
   backup successfully in 4m41s; the Sprite currently answers /health 200.
+
+- Workflow YAML and shell blocks were syntax-checked after the OIDC timeout
+  fix. Failure diagnosis used GitHub Actions run logs: earlier backups timed
+  out at 300s and then received `401` on retry; runs since 2026-12-20 return
+  `502 {"error":"backup failed"}` immediately because the rclone shared OAuth
+  client is retired. Local Python tests could not be run in this sandbox
+  because Python is not installed.
 
 ## Session rule
 

@@ -60,7 +60,9 @@ After a successful refresh, the workflow invokes a separate encrypted backup.
 a private Google Drive folder through rclone, applies long-term retention,
 checks the repository, restores the latest snapshot, and verifies its SQLite
 integrity, observation count, and newest timestamp. OAuth configuration and the
-Restic password live only in private mode-0600 Sprite files. See ADR 0010.
+Restic password live only in private mode-0600 Sprite files. The remote must
+use a project-owned Google OAuth client because rclone's shared client was
+retired during 2026. See ADR 0010.
 
 When `MYACURITE_EMAIL` and `MYACURITE_PASSWORD` are set in private environment
 configuration, the same refresh also captures the

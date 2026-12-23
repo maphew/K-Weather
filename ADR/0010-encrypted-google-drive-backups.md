@@ -42,3 +42,7 @@ successful weather refresh.
   backup have separate authenticated HTTP operations and failure reporting.
 - A full repository check, prune, and restore every six hours favors confidence
   over minimum bandwidth; revisit if repository growth makes this burdensome.
+- rclone's shared Google OAuth client ID was retired during 2026. Each
+  deployment must authorize its Drive remote with its own project-owned OAuth
+  client; a blank `client_id`/`client_secret` in `rclone.conf` is no longer
+  durable.

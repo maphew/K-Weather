@@ -13,15 +13,6 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - name: Get OIDC token
-        id: oidc
-        run: |
-          oidc_response=$(curl --fail-with-body --retry 3 --retry-all-errors \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=k-weather-refresh")
-          oidc_token=$(jq -er .value <<<"$oidc_response")
-          echo "token=$oidc_token" >> $GITHUB_OUTPUT
-
       - name: Wake up Sprite
         env:
           K_WEATHER_REFRESH_URL: https://k-weather-m4xy.sprites.app
@@ -42,21 +33,47 @@ jobs:
       - name: Trigger refresh
         env:
           K_WEATHER_REFRESH_URL: https://k-weather-m4xy.sprites.app
-          OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
         run: |
-          curl --fail-with-body --retry 5 --retry-all-errors --retry-delay 10 \
-            --max-time 300 \
-            -X POST \
-            -H "Authorization: Bearer $OIDC_TOKEN" \
-            "$K_WEATHER_REFRESH_URL/refresh"
+          fetch_oidc_token() {
+            curl --fail-with-body --retry 3 --retry-all-errors \
+              -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=k-weather-refresh" |
+              jq -er .value
+          }
+          for attempt in 1 2 3 4 5; do
+            oidc_token=$(fetch_oidc_token)
+            if curl --fail-with-body --max-time 900 \
+              -X POST \
+              -H "Authorization: Bearer $oidc_token" \
+              "$K_WEATHER_REFRESH_URL/refresh"; then
+              exit 0
+            fi
+            echo "Refresh attempt $attempt/5 failed; retrying in 10s..."
+            sleep 10
+          done
+          echo "Refresh failed after 5 attempts"
+          exit 1
 
       - name: Trigger backup
         env:
           K_WEATHER_REFRESH_URL: https://k-weather-m4xy.sprites.app
-          OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
         run: |
-          curl --fail-with-body --retry 5 --retry-all-errors --retry-delay 10 \
-            --max-time 300 \
-            -X POST \
-            -H "Authorization: Bearer $OIDC_TOKEN" \
-            "$K_WEATHER_REFRESH_URL/backup"
+          fetch_oidc_token() {
+            curl --fail-with-body --retry 3 --retry-all-errors \
+              -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=k-weather-refresh" |
+              jq -er .value
+          }
+          for attempt in 1 2 3 4 5; do
+            oidc_token=$(fetch_oidc_token)
+            if curl --fail-with-body --max-time 900 \
+              -X POST \
+              -H "Authorization: Bearer $oidc_token" \
+              "$K_WEATHER_REFRESH_URL/backup"; then
+              exit 0
+            fi
+            echo "Backup attempt $attempt/5 failed; retrying in 10s..."
+            sleep 10
+          done
+          echo "Backup failed after 5 attempts"
+          exit 1
