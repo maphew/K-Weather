@@ -2,7 +2,7 @@
 
 Date: 2026-08-13
 
-Status: Accepted
+Status: Superseded by [ADR 0012](0012-local-pull-backups-to-synced-drive.md)
 
 ## Context
 

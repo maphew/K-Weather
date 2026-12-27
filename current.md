@@ -1,6 +1,6 @@
 # Current development state
 
-Last updated: 2026-10-06
+Last updated: 2026-12-26
 
 ## Outcome
 
@@ -120,6 +120,18 @@ Data gathering must run every six hours.
   retention by host and tag so temporary snapshot paths do not preserve retry
   duplicates. Pruned 36 duplicate snapshots, then checked and restored the
   latest repository snapshot successfully.
+- Replaced Sprite-side `rclone` Google Drive OAuth backups with local PC pull
+  backups into the existing desktop-synced Restic repository (ADR 0012;
+  supersedes ADR 0010). Retired `POST /backup` from `app.py` and updated
+  `.github/workflows/refresh.yml` to be refresh-only with a fresh OIDC token
+  minted on each retry attempt.
+- Rewrote `backup.py` to be stdlib-only and cross-platform: `pull` streams a
+  consistent gzipped SQLite snapshot over `sprite exec` with SHA-256 checksum
+  and fingerprint verification into Restic (fast `forget`, no `--prune` or
+  restore), while `maintain` runs `forget --prune`, `check`, and full restore
+  verification. Scheduled both via Windows Task Scheduler (6-hour `pull` and
+  weekly Sunday 04:00 `maintain`), keeping all real paths and the Restic
+  password in private config under `~/.config/k-weather/`.
 
 Generated CSV files under `yukon_weather/` are local verification output and
 are intentionally ignored by Git. The private SQLite database is ignored too.
@@ -131,9 +143,11 @@ repository. The imported private handoff history was intentionally excluded.
 
 ## Next job
 
-Replace rclone's shared Google OAuth client ID before its announced 2026
-retirement; current authorization works but is not durable. After enough new
-history accumulates, consider household-vs-ECCC calibration comparisons.
+Monitor scheduled `K-Weather Backup` (every 6h) and `K-Weather Backup Maintain`
+(weekly) logs under `~/.config/k-weather/backup.log`. Decide whether to remove
+the leftover `/home/sprite/k-weather/yukon_weather/k-weather.sqlite3.corrupt-2026-10-05`
+file (83 MB) on the Sprite. After enough new history accumulates, consider
+household-vs-ECCC calibration comparisons.
 
 ## Production
 
@@ -225,6 +239,26 @@ database and service environment.
   (404 app not found). Reverted 7fc07aa (3e360fe) to the credential-free
   /health wake poll. Workflow run 37395716364 then completed refresh and
   backup successfully in 4m41s; the Sprite currently answers /health 200.
+- 2026-12-26 backup migration verification:
+  - Diagnosed the Dec 20..26 CI failure streak: `/refresh` succeeded on every
+    run (live DB healthy at 164 MB, 658,331 observations through
+    `2026-12-27T05:45:02+00:00`), while `/backup` returned immediate HTTP 502
+    because rclone had an empty Google Drive OAuth token. Earlier failures
+    timed out at 300s because `unlock`, `backup`, `forget --prune`, `check`,
+    and full restore ran synchronously in one HTTP request.
+  - Windows unit tests (`test_backup.py`, `test_auth.py`, `test_refresh.py`,
+    `test_weather_store.py`, `test_myacurite.py`, `test_myacurite_csv.py`): 33
+    passed. Plain system Python stdlib-only `test_backup.py`: 8 passed.
+  - Decrypted all 56 existing Restic snapshots (2026-08-13 through 2026-12-19)
+    in the desktop-synced repository with the Sprite's password file.
+  - Live `backup.py pull --verify` completed in 45s:
+    `ok pull observations=658331 latest=2026-12-27T05:45:02+00:00` (SHA-256,
+    `restic check`, restore, `PRAGMA integrity_check`, and fingerprint match).
+  - Registered Windows Task Scheduler jobs `K-Weather Backup` (`PT6H`) and
+    `K-Weather Backup Maintain` (weekly Sunday 04:00) using `pythonw.exe`.
+  - Leftover file observed on Sprite (untouched):
+    `/home/sprite/k-weather/yukon_weather/k-weather.sqlite3.corrupt-2026-10-05`
+    (83 MB).
 
 ## Session rule
 

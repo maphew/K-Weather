@@ -94,7 +94,11 @@ Two findings that shaped this:
   signed session cookie. Scheduled refresh uses a repository/workflow-bound
   GitHub Actions OIDC token; no static scheduler credential is stored. Refresh
   is incremental, single-writer, and recorded in `refresh_runs`. See ADR 0005.
-- `.github/workflows/refresh.yml` triggers refresh at minute 17 every six hours.
+- `.github/workflows/refresh.yml` triggers refresh at minute 17 every six hours
+  (refresh-only, minting a fresh OIDC token per attempt).
+- `backup.py` pulls consistent SQLite snapshots locally over `sprite exec` into
+  a Restic repository inside a desktop-synced cloud folder; `POST /backup` is
+  retired. Private configuration lives under `~/.config/k-weather/`. See ADR 0012.
 
 ## Stations
 
