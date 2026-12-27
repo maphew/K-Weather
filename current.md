@@ -156,7 +156,7 @@ household-vs-ECCC calibration comparisons.
 - Service: `dashboard`, one Gunicorn worker on port 8080
 - Database: `/home/sprite/k-weather/yukon_weather/k-weather.sqlite3`
 - Schedule: `.github/workflows/refresh.yml`, `17 */6 * * *`
-- Checkpoint: `v11` (`five-minute capture and encrypted backup operational`)
+- Checkpoint: `v14` (`refresh-only CI and local-pull backups`; pre-deploy: `v13`)
 
 For a code update: push `main`, run `sprite exec -- bash -lc 'cd
 /home/sprite/k-weather && git pull --ff-only && .venv/bin/pip install -r
@@ -258,7 +258,17 @@ database and service environment.
     `K-Weather Backup Maintain` (weekly Sunday 04:00) using `pythonw.exe`.
   - Leftover file observed on Sprite (untouched):
     `/home/sprite/k-weather/yukon_weather/k-weather.sqlite3.corrupt-2026-10-05`
-    (83 MB).
+    (83 MB); its recovery note from 2026-10-05 is preserved in the Sprite
+    checkout's stash (`sprite-2026-10-05-recovery-note`).
+  - Deployed commit `5796873` to Sprite `k-weather` (checkpoints `v13`
+    pre-deploy, `v14` post-deploy). Full Linux `.venv` test suite: 47 of 48
+    passed (single failure is the pre-existing date-sensitive
+    `test_current_conditions_show_all_household_sensors_and_wind_direction`
+    fixture). Restarted `dashboard`; verified `GET /health` returned `200` and
+    `POST /backup` returned `404`.
+  - GitHub Actions `workflow_dispatch` run `52068614385` (`refresh.yml` on
+    `main`) completed green in 47s:
+    `{"observations":17,"rows":17,"stations":7,"status":"completed"}`.
 
 ## Session rule
 
